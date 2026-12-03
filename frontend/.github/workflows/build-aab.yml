@@ -1,0 +1,57 @@
+name: Build AAB cho CH Play
+# Bấm "Run workflow" để tạo file .aab đã ký, dùng upload lên Google Play Console.
+# Cần 2 secret: KEYSTORE_B64 và KEYSTORE_PASSWORD (mật khẩu dùng chung cho kho khóa và khóa, alias = upload).
+on:
+  workflow_dispatch:
+jobs:
+  aab:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: write
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - uses: actions/setup-java@v4
+        with: { distribution: temurin, java-version: 21 }
+      - name: Kiểm tra secret
+        env:
+          KS: ${{ secrets.KEYSTORE_B64 }}
+          PW: ${{ secrets.KEYSTORE_PASSWORD }}
+        run: |
+          [ -n "$KS" ] && [ -n "$PW" ] || { echo "::error::Thiếu secret KEYSTORE_B64 hoặc KEYSTORE_PASSWORD"; exit 1; }
+      - run: npm install
+      - run: npx cap add android
+      - name: Cấu hình Firebase, quyền thông báo, ký bản release
+        env:
+          KS: ${{ secrets.KEYSTORE_B64 }}
+        run: |
+          cp google-services.json android/app/google-services.json
+          grep -q POST_NOTIFICATIONS android/app/src/main/AndroidManifest.xml || sed -i 's#<application#<uses-permission android:name="android.permission.POST_NOTIFICATIONS" />\n    <application#' android/app/src/main/AndroidManifest.xml
+          echo "$KS" | base64 -d > "$RUNNER_TEMP/upload.jks"
+          python3 patch-release.py
+      - run: npx --yes @capacitor/assets generate --android --iconBackgroundColor "#0f766e" --iconBackgroundColorDark "#0f766e"
+        continue-on-error: true
+      - run: npx cap sync android
+      - name: Build AAB
+        working-directory: android-app/android
+        env:
+          KS_PATH: ${{ runner.temp }}/upload.jks
+          KS_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
+          VERSION_CODE: ${{ github.run_number }}
+        run: ./gradlew bundleRelease --no-daemon
+      - run: cp android/app/build/outputs/bundle/release/app-release.aab ../MyBooking.aab
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyBooking-aab
+          path: android-app/MyBooking.aab
+      - name: Phát hành AAB
+        working-directory: .
+        env:
+          GH_TOKEN: ${{ github.token }}
+        run: |
+          gh release delete aab-latest --yes --cleanup-tag || true
+          gh release create aab-latest android-app/MyBooking.aab --title "AAB CH Play" --notes "Bản AAB đã ký, dùng để tải lên Google Play Console"

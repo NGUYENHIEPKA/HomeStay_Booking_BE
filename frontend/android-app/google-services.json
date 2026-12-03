@@ -1,0 +1,48 @@
+{
+  "project_info": {
+    "project_number": "900400538850",
+    "project_id": "tren-tang-may-homestay",
+    "storage_bucket": "tren-tang-may-homestay.firebasestorage.app"
+  },
+  "client": [
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:900400538850:android:e982983bac2d865fa1eabb",
+        "android_client_info": {
+          "package_name": "vn.mybooking.app"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBNgYWOQxOmn8EAa03cSDpihqALsRB6OSg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    },
+    {
+      "client_info": {
+        "mobilesdk_app_id": "1:900400538850:android:a4f348d290b1e18ca1eabb",
+        "android_client_info": {
+          "package_name": "vn.trentangmay.homestay"
+        }
+      },
+      "oauth_client": [],
+      "api_key": [
+        {
+          "current_key": "AIzaSyBNgYWOQxOmn8EAa03cSDpihqALsRB6OSg"
+        }
+      ],
+      "services": {
+        "appinvite_service": {
+          "other_platform_oauth_client": []
+        }
+      }
+    }
+  ],
+  "configuration_version": "1"
+}

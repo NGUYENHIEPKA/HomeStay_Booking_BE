@@ -1,0 +1,11 @@
+{
+  "appId": "vn.mybooking.app",
+  "appName": "My booking",
+  "webDir": "www",
+  "server": {
+    "url": "https://homestay-booking-beta.vercel.app",
+    "cleartext": false,
+    "allowNavigation": ["homestay-booking-beta.vercel.app", "*.supabase.co"]
+  },
+  "android": { "backgroundColor": "#f8fafc" }
+}

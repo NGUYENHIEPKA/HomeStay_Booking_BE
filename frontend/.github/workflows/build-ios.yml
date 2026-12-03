@@ -1,0 +1,36 @@
+name: Build iOS (kiểm tra biên dịch)
+# Dựng project iOS từ cùng cấu hình Capacitor với Android và biên dịch cho
+# iPhone Simulator (không cần chứng chỉ Apple). Khi có tài khoản Apple
+# Developer sẽ thêm bước ký + tải lên TestFlight.
+on:
+  workflow_dispatch:
+  push:
+    paths: [".github/workflows/build-ios.yml"]
+jobs:
+  ios:
+    runs-on: macos-15
+    defaults:
+      run:
+        working-directory: android-app
+    steps:
+      - uses: actions/checkout@v4
+      - uses: actions/setup-node@v4
+        with: { node-version: 22 }
+      - run: npm install
+      - run: npx cap add ios
+      - run: npx --yes @capacitor/assets generate --ios --iconBackgroundColor "#0f766e"
+        continue-on-error: true
+      - run: npx cap sync ios
+      - name: Build cho iPhone Simulator
+        run: |
+          cd ios/App
+          if [ -d App.xcworkspace ]; then TARGET="-workspace App.xcworkspace"; else TARGET="-project App.xcodeproj"; fi
+          xcodebuild $TARGET -scheme App -configuration Debug -sdk iphonesimulator \
+            -derivedDataPath build CODE_SIGNING_ALLOWED=NO build | tail -40
+          test -d build/Build/Products/Debug-iphonesimulator/App.app
+      - name: Đóng gói bản Simulator
+        run: cd ios/App/build/Build/Products/Debug-iphonesimulator && zip -qr $GITHUB_WORKSPACE/MyBooking-ios-simulator.zip App.app
+      - uses: actions/upload-artifact@v4
+        with:
+          name: MyBooking-ios-simulator
+          path: MyBooking-ios-simulator.zip

@@ -1,0 +1,38 @@
+name: Nhắc việc trong ngày
+
+# Gọi endpoint nhắc việc của app theo giờ Việt Nam (UTC+7).
+# GitHub có thể trễ vài phút; endpoint tự kiểm tra khung giờ và chỉ gửi 1 lần/ngày.
+on:
+  schedule:
+    - cron: "5 0 * * *"    # 7:05 VN - sáng: bản tin việc hôm nay
+    - cron: "0 4 * * *"    # 11:00 VN - trưa: sắp trả phòng, chuẩn bị dọn
+    - cron: "40 6 * * *"   # 13:40 VN - chiều: chỗ nào chưa dọn mà 14h có khách
+    - cron: "30 10 * * *"  # 17:30 VN - tối: việc chưa xong + khách ngày mai
+  workflow_dispatch:
+    inputs:
+      mode:
+        description: "Chế độ chạy thử (sang, trua, chieu, toi)"
+        required: true
+        default: "chieu"
+
+jobs:
+  nhac-viec:
+    runs-on: ubuntu-latest
+    steps:
+      - name: Chọn chế độ theo giờ
+        id: pick
+        run: |
+          if [ -n "${{ github.event.inputs.mode }}" ]; then
+            echo "mode=${{ github.event.inputs.mode }}" >> "$GITHUB_OUTPUT"
+          else
+            case "${{ github.event.schedule }}" in
+              "5 0 * * *") echo "mode=sang" >> "$GITHUB_OUTPUT" ;;
+              "0 4 * * *") echo "mode=trua" >> "$GITHUB_OUTPUT" ;;
+              "40 6 * * *") echo "mode=chieu" >> "$GITHUB_OUTPUT" ;;
+              *) echo "mode=toi" >> "$GITHUB_OUTPUT" ;;
+            esac
+          fi
+      - name: Gọi app
+        run: |
+          curl -fsS --retry 3 --retry-delay 10 \
+            "https://homestay-booking-beta.vercel.app/api/cron/nhac-viec?mode=${{ steps.pick.outputs.mode }}"

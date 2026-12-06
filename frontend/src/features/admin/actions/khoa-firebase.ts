@@ -1,12 +1,6 @@
 "use server";
 
-import { cookies } from "next/headers";
-import { apiRequest } from "@/lib/api-client";
-
-async function getAuthToken(): Promise<string> {
-  const cookieStore = await cookies();
-  return cookieStore.get("sb-access-token")?.value || "";
-}
+import { serverApiRequest } from "@/lib/server-api";
 
 export interface UploadResult {
   ok: boolean;
@@ -29,12 +23,10 @@ export async function saveFirebaseKey(formData: FormData): Promise<UploadResult>
     return { ok: false, message: 'Đây không phải file khóa Firebase (phải có "type": "service_account").' };
   }
 
-  const token = await getAuthToken();
   try {
-    const res = await apiRequest<UploadResult>("/api/push/firebase-key", {
+    const res = await serverApiRequest<UploadResult>("/api/push/firebase-key", {
       method: "POST",
       body: JSON.stringify({ keyJson: json }),
-      token,
     });
     return res;
   } catch (err: any) {

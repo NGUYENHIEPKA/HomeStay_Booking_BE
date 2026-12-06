@@ -19,9 +19,11 @@ export function DeleteAccountBox({ isAdmin }: { isAdmin: boolean }) {
       setError(r.error ?? "Có lỗi xảy ra.");
       return;
     }
-    localStorage.removeItem("auth_token");
-    localStorage.removeItem("user_profile");
-    document.cookie = "sb-access-token=; path=/; max-age=0; SameSite=Lax";
+    try {
+      localStorage.removeItem("auth_token");
+      localStorage.removeItem("user_profile");
+    } catch {}
+    await fetch("/api/logout", { method: "POST" }).catch(() => {});
     router.push("/dang-ky");
     router.refresh();
   }

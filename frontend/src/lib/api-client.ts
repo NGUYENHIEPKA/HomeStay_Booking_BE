@@ -1,5 +1,7 @@
 /**
- * API Client tập trung cho Frontend kết nối tới Express Backend
+ * API Client tập trung cho Frontend kết nối tới Express Backend.
+ * - Trên trình duyệt: đi qua Next.js Proxy (/api/backend/...) để dùng HttpOnly cookie và tự refresh token.
+ * - Trên Server (SSR): gọi trực tiếp Express Backend với Bearer token truyền vào.
  */
 const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5000";
 
@@ -7,25 +9,29 @@ export interface FetchOptions extends RequestInit {
   token?: string;
 }
 
+function resolveClientUrl(endpoint: string): string {
+  if (endpoint.startsWith("/api/")) {
+    return `/api/backend/${endpoint.slice("/api/".length)}`;
+  }
+  return `/api/backend${endpoint.startsWith("/") ? endpoint : `/${endpoint}`}`;
+}
+
 export async function apiRequest<T = any>(endpoint: string, options: FetchOptions = {}): Promise<T> {
   const { token, headers = {}, ...rest } = options;
-
-  let authToken = token;
-  // Nếu chạy ở trình duyệt, tự động lấy token từ localStorage hoặc cookie nếu chưa truyền
-  if (!authToken && typeof window !== "undefined") {
-    authToken = localStorage.getItem("auth_token") || undefined;
-  }
+  const isBrowser = typeof window !== "undefined";
 
   const requestHeaders: Record<string, string> = {
     "Content-Type": "application/json",
     ...(headers as Record<string, string>),
   };
 
-  if (authToken) {
-    requestHeaders["Authorization"] = `Bearer ${authToken}`;
+  if (token) {
+    requestHeaders["Authorization"] = `Bearer ${token}`;
   }
 
-  const res = await fetch(`${BACKEND_URL}${endpoint}`, {
+  const targetUrl = isBrowser ? resolveClientUrl(endpoint) : `${BACKEND_URL}${endpoint}`;
+
+  const res = await fetch(targetUrl, {
     headers: requestHeaders,
     ...rest,
   });
@@ -40,12 +46,19 @@ export async function apiRequest<T = any>(endpoint: string, options: FetchOption
 }
 
 export const api = {
-  // Auth API
-  login: (credentials: { email: string; password: string }) =>
-    apiRequest<{ ok: boolean; session: any }>("/api/auth/login", {
+  // Auth API (login gọi trực tiếp Next Route Handler để set HttpOnly cookies)
+  login: async (credentials: { email: string; password: string }) => {
+    const res = await fetch("/api/auth/login", {
       method: "POST",
+      headers: { "Content-Type": "application/json" },
       body: JSON.stringify(credentials),
-    }),
+    });
+    const data = await res.json().catch(() => null);
+    if (!res.ok) {
+      throw new Error(data?.error || `Request failed with status ${res.status}`);
+    }
+    return data as { ok: boolean; user?: any };
+  },
   register: (info: { email: string; password: string; fullName: string; homestayName: string }) =>
     apiRequest<{ ok: boolean; message: string }>("/api/auth/register", {
       method: "POST",

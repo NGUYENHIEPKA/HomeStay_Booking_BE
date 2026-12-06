@@ -1,6 +1,7 @@
 import { cookies } from "next/headers";
-import { apiRequest } from "./api-client";
-import type { Role, Profile } from "./supabase/types";
+import { serverApiRequest } from "./server-api";
+import { ACCESS_TOKEN_COOKIE, REFRESH_TOKEN_COOKIE } from "./session";
+import type { Profile } from "./supabase/types";
 
 export interface CurrentUser {
   id: string;
@@ -11,11 +12,12 @@ export interface CurrentUser {
 
 export async function getCurrentUser(): Promise<CurrentUser | null> {
   const cookieStore = await cookies();
-  const token = cookieStore.get("sb-access-token")?.value;
-  if (!token) return null;
+  const hasAccess = Boolean(cookieStore.get(ACCESS_TOKEN_COOKIE)?.value);
+  const hasRefresh = Boolean(cookieStore.get(REFRESH_TOKEN_COOKIE)?.value);
+  if (!hasAccess && !hasRefresh) return null;
 
   try {
-    const res = await apiRequest<{ ok: boolean; user: CurrentUser }>("/api/auth/me", { token });
+    const res = await serverApiRequest<{ ok: boolean; user: CurrentUser }>("/api/auth/me");
     return res.user || null;
   } catch {
     return null;

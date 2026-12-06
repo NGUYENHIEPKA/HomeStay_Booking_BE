@@ -1,4 +1,13 @@
 import { NextResponse, type NextRequest } from "next/server";
+import {
+  ACCESS_TOKEN_COOKIE,
+  REFRESH_TOKEN_COOKIE,
+  applySessionCookiesToResponse,
+  clearSessionCookiesOnResponse,
+  isJwtExpired,
+  refreshSessionSingleFlight,
+  type SessionTokens,
+} from "@/lib/session";
 
 const PUBLIC_PATHS = [
   "/dang-nhap",
@@ -23,39 +32,41 @@ function isPublicPath(pathname: string) {
 
 export async function updateSession(request: NextRequest) {
   const pathname = request.nextUrl.pathname;
-  const token = request.cookies.get("sb-access-token")?.value;
+  let token = request.cookies.get(ACCESS_TOKEN_COOKIE)?.value;
+  const refreshToken = request.cookies.get(REFRESH_TOKEN_COOKIE)?.value;
+
+  let refreshedSession: SessionTokens | null = null;
+  let refreshFailed = false;
+
+  // Nếu thiếu accessToken hoặc accessToken đã/sắp hết hạn, thử làm mới bằng refreshToken
+  if ((!token || isJwtExpired(token)) && refreshToken) {
+    refreshedSession = await refreshSessionSingleFlight(refreshToken);
+    if (refreshedSession) {
+      token = refreshedSession.accessToken;
+      request.cookies.set(ACCESS_TOKEN_COOKIE, refreshedSession.accessToken);
+      if (refreshedSession.refreshToken) {
+        request.cookies.set(REFRESH_TOKEN_COOKIE, refreshedSession.refreshToken);
+      }
+    } else {
+      token = undefined;
+      refreshFailed = true;
+    }
+  } else if (token && isJwtExpired(token, 0)) {
+    // Hết hạn mà không có refreshToken
+    token = undefined;
+    refreshFailed = true;
+  }
 
   // Nếu chưa đăng nhập và truy cập các trang nội bộ -> chuyển hướng về /dang-nhap
   if (!token && !isPublicPath(pathname)) {
     const url = request.nextUrl.clone();
     url.pathname = "/dang-nhap";
     url.searchParams.set("next", pathname);
-    return NextResponse.redirect(url);
-  }
-
-  // Nếu có token, kiểm tra có hết hạn không bằng cách decode JWT
-  if (token) {
-    try {
-      const payload = JSON.parse(atob(token.split(".")[1]));
-      const expired = payload.exp && payload.exp * 1000 < Date.now();
-      if (expired) {
-        // Token hết hạn → xóa cookie và redirect về đăng nhập
-        const url = request.nextUrl.clone();
-        url.pathname = "/dang-nhap";
-        url.search = "";
-        const res = NextResponse.redirect(url);
-        res.cookies.delete("sb-access-token");
-        return res;
-      }
-    } catch {
-      // Token không decode được → xóa luôn
-      const url = request.nextUrl.clone();
-      url.pathname = "/dang-nhap";
-      url.search = "";
-      const res = NextResponse.redirect(url);
-      res.cookies.delete("sb-access-token");
-      return res;
+    const res = NextResponse.redirect(url);
+    if (refreshFailed || request.cookies.has(ACCESS_TOKEN_COOKIE) || request.cookies.has(REFRESH_TOKEN_COOKIE)) {
+      clearSessionCookiesOnResponse(res);
     }
+    return res;
   }
 
   // Nếu đã có token hợp lệ mà vào trang /dang-nhap hay /dang-ky -> đưa vào trang chủ
@@ -63,8 +74,18 @@ export async function updateSession(request: NextRequest) {
     const url = request.nextUrl.clone();
     url.pathname = "/";
     url.search = "";
-    return NextResponse.redirect(url);
+    const res = NextResponse.redirect(url);
+    if (refreshedSession) {
+      applySessionCookiesToResponse(res, refreshedSession);
+    }
+    return res;
   }
 
-  return NextResponse.next({ request });
+  const res = NextResponse.next({ request });
+  if (refreshedSession) {
+    applySessionCookiesToResponse(res, refreshedSession);
+  } else if (refreshFailed) {
+    clearSessionCookiesOnResponse(res);
+  }
+  return res;
 }

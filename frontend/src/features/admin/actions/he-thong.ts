@@ -1,8 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
-import { apiRequest } from "@/lib/api-client";
+import { serverApiRequest } from "@/lib/server-api";
 
 export interface ActionResult {
   ok: boolean;
@@ -19,22 +18,15 @@ export interface UnitSyncResult {
   };
 }
 
-async function getAuthToken(): Promise<string> {
-  const cookieStore = await cookies();
-  return cookieStore.get("sb-access-token")?.value || "";
-}
-
 export async function createUnit(input: {
   name: string;
   basePrice?: number;
   sortOrder?: number;
 }): Promise<ActionResult> {
-  const token = await getAuthToken();
   try {
-    const res = await apiRequest<ActionResult>("/api/system/units", {
+    const res = await serverApiRequest<ActionResult>("/api/system/units", {
       method: "POST",
       body: JSON.stringify(input),
-      token,
     });
     revalidatePath("/quan-ly/he-thong");
     revalidatePath("/dat-phong");
@@ -55,12 +47,10 @@ export async function updateUnit(
   id: string,
   input: { name?: string; basePrice?: number; isActive?: boolean; sortOrder?: number }
 ): Promise<ActionResult> {
-  const token = await getAuthToken();
   try {
-    const res = await apiRequest<ActionResult>(`/api/system/units/${id}`, {
+    const res = await serverApiRequest<ActionResult>(`/api/system/units/${id}`, {
       method: "PATCH",
       body: JSON.stringify(input),
-      token,
     });
     revalidatePath("/quan-ly/he-thong");
     revalidatePath("/dat-phong");
@@ -76,11 +66,11 @@ export async function updateUnitIcalUrl(unitId: string, icalUrl: string): Promis
 
 export async function syncUnitIcalNow(unitId: string): Promise<UnitSyncResult> {
   try {
-    const res = await apiRequest<{
+    const res = await serverApiRequest<{
       ok: boolean;
       error?: string;
       result?: { imported: number; cancelled: number; skipped?: number };
-    }>(`/api/system/units/${unitId}/sync-ical`, { token: await getAuthToken(), method: "POST" });
+    }>(`/api/system/units/${unitId}/sync-ical`, { method: "POST" });
     if (!res.ok) return { ok: false, error: res.error };
     return { ok: true, result: res.result };
   } catch (err: any) {
@@ -89,8 +79,7 @@ export async function syncUnitIcalNow(unitId: string): Promise<UnitSyncResult> {
 }
 
 export async function listAllGuestSources() {
-  const token = await getAuthToken();
-  const res = await apiRequest<{ ok: boolean; data: any[] }>("/api/system/guest-sources", { token });
+  const res = await serverApiRequest<{ ok: boolean; data: any[] }>("/api/system/guest-sources");
   return res.data || [];
 }
 
@@ -98,12 +87,10 @@ export async function createGuestSource(input: {
   name: string;
   sortOrder?: number;
 }): Promise<ActionResult> {
-  const token = await getAuthToken();
   try {
-    const res = await apiRequest<ActionResult>("/api/system/guest-sources", {
+    const res = await serverApiRequest<ActionResult>("/api/system/guest-sources", {
       method: "POST",
       body: JSON.stringify(input),
-      token,
     });
     revalidatePath("/quan-ly/he-thong");
     return res;
@@ -121,11 +108,9 @@ export async function setGuestSourceActive(id: string, isActive: boolean): Promi
 }
 
 export async function syncOtaCalendar(): Promise<{ ok: boolean; message?: string }> {
-  const token = await getAuthToken();
   try {
-    return await apiRequest<{ ok: boolean; message?: string }>("/api/cron/ota-sync", {
+    return await serverApiRequest<{ ok: boolean; message?: string }>("/api/cron/ota-sync", {
       method: "POST",
-      token,
     });
   } catch (err: any) {
     return { ok: false, message: err.message };

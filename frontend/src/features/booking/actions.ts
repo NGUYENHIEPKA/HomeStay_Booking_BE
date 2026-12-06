@@ -1,8 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
-import { apiRequest } from "@/lib/api-client";
+import { serverApiRequest } from "@/lib/server-api";
 import type { BookingStatus } from "@/lib/supabase/types";
 
 export interface BookingFormInput {
@@ -31,11 +30,6 @@ export interface GuestSuggestion {
   phone: string;
 }
 
-async function getAuthToken(): Promise<string> {
-  const cookieStore = await cookies();
-  return cookieStore.get("sb-access-token")?.value || "";
-}
-
 export async function getAvailability(
   checkIn: string,
   checkOut: string,
@@ -49,12 +43,10 @@ export async function searchGuests(q: string): Promise<GuestSuggestion[]> {
 }
 
 export async function createBooking(input: BookingFormInput): Promise<ActionResult> {
-  const token = await getAuthToken();
   try {
-    const res = await apiRequest<ActionResult>("/api/bookings", {
+    const res = await serverApiRequest<ActionResult>("/api/bookings", {
       method: "POST",
       body: JSON.stringify(input),
-      token,
     });
     revalidatePath("/dat-phong");
     revalidatePath("/thue-tra-phong");
@@ -65,12 +57,10 @@ export async function createBooking(input: BookingFormInput): Promise<ActionResu
 }
 
 export async function updateBooking(id: string, input: BookingFormInput): Promise<ActionResult> {
-  const token = await getAuthToken();
   try {
-    const res = await apiRequest<ActionResult>(`/api/bookings/${id}`, {
+    const res = await serverApiRequest<ActionResult>(`/api/bookings/${id}`, {
       method: "PUT",
       body: JSON.stringify(input),
-      token,
     });
     revalidatePath("/dat-phong");
     revalidatePath("/thue-tra-phong");
@@ -81,12 +71,10 @@ export async function updateBooking(id: string, input: BookingFormInput): Promis
 }
 
 export async function updateBookingStatus(id: string, status: BookingStatus): Promise<ActionResult> {
-  const token = await getAuthToken();
   try {
-    const res = await apiRequest<ActionResult>(`/api/bookings/${id}/status`, {
+    const res = await serverApiRequest<ActionResult>(`/api/bookings/${id}/status`, {
       method: "PATCH",
       body: JSON.stringify({ status }),
-      token,
     });
     revalidatePath("/dat-phong");
     revalidatePath("/thue-tra-phong");
@@ -103,11 +91,9 @@ export async function setBookingStatus(id: string, status: BookingStatus): Promi
 }
 
 export async function deleteBooking(id: string): Promise<ActionResult> {
-  const token = await getAuthToken();
   try {
-    const res = await apiRequest<ActionResult>(`/api/bookings/${id}`, {
+    const res = await serverApiRequest<ActionResult>(`/api/bookings/${id}`, {
       method: "DELETE",
-      token,
     });
     revalidatePath("/dat-phong");
     revalidatePath("/thue-tra-phong");

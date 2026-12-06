@@ -2,8 +2,6 @@
 
 import { useState } from "react";
 
-const BACKEND_URL = process.env.NEXT_PUBLIC_BACKEND_URL || "http://localhost:5000";
-
 export function ExportForm({
   kind,
   title,
@@ -20,24 +18,45 @@ export function ExportForm({
   const [from, setFrom] = useState(defaultFrom);
   const [to, setTo] = useState(defaultTo);
   const [downloading, setDownloading] = useState(false);
+  const [error, setError] = useState<string | null>(null);
 
   async function handleDownload(e: React.FormEvent) {
     e.preventDefault();
     setDownloading(true);
+    setError(null);
     try {
-      const token = localStorage.getItem("auth_token") || "";
-
       const qs = new URLSearchParams();
       if (kind !== "khach") {
         if (from) qs.set("from", from);
         if (to) qs.set("to", to);
       }
-      if (token) qs.set("token", token);
 
-      const downloadUrl = `${BACKEND_URL}/api/export/${kind}?${qs.toString()}`;
-      window.location.href = downloadUrl;
+      const query = qs.toString();
+      const downloadUrl = `/api/backend/export/${kind}${query ? `?${query}` : ""}`;
+      const res = await fetch(downloadUrl);
+
+      if (!res.ok) {
+        const data = await res.json().catch(() => null);
+        throw new Error(data?.error || `Xuất file thất bại (${res.status})`);
+      }
+
+      const blob = await res.blob();
+      const disposition = res.headers.get("content-disposition") || "";
+      const match = disposition.match(/filename\*?=(?:UTF-8'')?["']?([^"';]+)["']?/i);
+      const filename = match?.[1] ? decodeURIComponent(match[1]) : `${kind}.csv`;
+
+      const objectUrl = URL.createObjectURL(blob);
+      const link = document.createElement("a");
+      link.href = objectUrl;
+      link.download = filename;
+      document.body.appendChild(link);
+      link.click();
+      link.remove();
+      URL.revokeObjectURL(objectUrl);
+    } catch (err: unknown) {
+      setError(err instanceof Error ? err.message : "Không thể tải file.");
     } finally {
-      setTimeout(() => setDownloading(false), 2000);
+      setDownloading(false);
     }
   }
 
@@ -71,6 +90,7 @@ export function ExportForm({
           </label>
         </div>
       )}
+      {error && <div className="text-sm text-red-600">{error}</div>}
       <button
         disabled={downloading}
         className="rounded-lg bg-teal-700 px-4 py-2 text-sm font-medium text-white disabled:opacity-60"

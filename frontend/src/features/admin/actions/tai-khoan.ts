@@ -1,8 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
-import { apiRequest } from "@/lib/api-client";
+import { serverApiRequest } from "@/lib/server-api";
 import type { Role } from "@/lib/supabase/types";
 
 export interface StaffAccount {
@@ -19,17 +18,8 @@ export interface ActionResult {
   error?: string;
 }
 
-// Helper lấy JWT session token từ cookie trên Server Next.js
-async function getAuthToken(): Promise<string> {
-  const cookieStore = await cookies();
-  return cookieStore.get("sb-access-token")?.value || "";
-}
-
 export async function listStaffAccounts(): Promise<StaffAccount[]> {
-  const token = await getAuthToken();
-  const res = await apiRequest<{ ok: boolean; data: StaffAccount[] }>("/api/accounts/staff", {
-    token,
-  });
+  const res = await serverApiRequest<{ ok: boolean; data: StaffAccount[] }>("/api/accounts/staff");
   return res.data || [];
 }
 
@@ -39,12 +29,10 @@ export async function createStaffAccount(input: {
   password: string;
   role: Role;
 }): Promise<ActionResult> {
-  const token = await getAuthToken();
   try {
-    const res = await apiRequest<ActionResult>("/api/accounts/staff", {
+    const res = await serverApiRequest<ActionResult>("/api/accounts/staff", {
       method: "POST",
       body: JSON.stringify(input),
-      token,
     });
     revalidatePath("/quan-ly/tai-khoan");
     return res;
@@ -54,12 +42,10 @@ export async function createStaffAccount(input: {
 }
 
 export async function setAccountLocked(userId: string, locked: boolean): Promise<ActionResult> {
-  const token = await getAuthToken();
   try {
-    const res = await apiRequest<ActionResult>(`/api/accounts/staff/${userId}/lock`, {
+    const res = await serverApiRequest<ActionResult>(`/api/accounts/staff/${userId}/lock`, {
       method: "PATCH",
       body: JSON.stringify({ locked }),
-      token,
     });
     revalidatePath("/quan-ly/tai-khoan");
     return res;
@@ -72,12 +58,10 @@ export async function changeAccountPassword(
   userId: string,
   newPassword: string
 ): Promise<ActionResult> {
-  const token = await getAuthToken();
   try {
-    const res = await apiRequest<ActionResult>(`/api/accounts/staff/${userId}/password`, {
+    const res = await serverApiRequest<ActionResult>(`/api/accounts/staff/${userId}/password`, {
       method: "PATCH",
       body: JSON.stringify({ newPassword }),
-      token,
     });
     return res;
   } catch (err: any) {
@@ -89,12 +73,10 @@ export async function updateAccountProfile(
   userId: string,
   input: { fullName: string; role: Role }
 ): Promise<ActionResult> {
-  const token = await getAuthToken();
   try {
-    const res = await apiRequest<ActionResult>(`/api/accounts/staff/${userId}/profile`, {
+    const res = await serverApiRequest<ActionResult>(`/api/accounts/staff/${userId}/profile`, {
       method: "PATCH",
       body: JSON.stringify(input),
-      token,
     });
     revalidatePath("/quan-ly/tai-khoan");
     return res;
@@ -111,8 +93,7 @@ export async function getWorkspaceSecrets(): Promise<{
   serveBreakfast: boolean;
   serveDinner: boolean;
 }> {
-  const token = await getAuthToken();
-  const res = await apiRequest<{
+  const res = await serverApiRequest<{
     ok: boolean;
     data: {
       name: string;
@@ -121,16 +102,14 @@ export async function getWorkspaceSecrets(): Promise<{
       serveBreakfast: boolean;
       serveDinner: boolean;
     };
-  }>("/api/accounts/workspace-secrets", { token });
+  }>("/api/accounts/workspace-secrets");
   return res.data;
 }
 
 export async function regenerateInviteCode(): Promise<ActionResult> {
-  const token = await getAuthToken();
   try {
-    const res = await apiRequest<ActionResult>("/api/accounts/workspace/regenerate-invite-code", {
+    const res = await serverApiRequest<ActionResult>("/api/accounts/workspace/regenerate-invite-code", {
       method: "POST",
-      token,
     });
     revalidatePath("/quan-ly/tai-khoan");
     return res;
@@ -140,11 +119,9 @@ export async function regenerateInviteCode(): Promise<ActionResult> {
 }
 
 export async function regenerateApiKey(): Promise<ActionResult> {
-  const token = await getAuthToken();
   try {
-    const res = await apiRequest<ActionResult>("/api/accounts/workspace/regenerate-api-key", {
+    const res = await serverApiRequest<ActionResult>("/api/accounts/workspace/regenerate-api-key", {
       method: "POST",
-      token,
     });
     revalidatePath("/quan-ly/tai-khoan");
     return res;
@@ -154,12 +131,10 @@ export async function regenerateApiKey(): Promise<ActionResult> {
 }
 
 export async function renameWorkspace(name: string): Promise<ActionResult> {
-  const token = await getAuthToken();
   try {
-    const res = await apiRequest<ActionResult>("/api/accounts/workspace/name", {
+    const res = await serverApiRequest<ActionResult>("/api/accounts/workspace/name", {
       method: "PATCH",
       body: JSON.stringify({ name }),
-      token,
     });
     revalidatePath("/", "layout");
     return res;
@@ -170,12 +145,10 @@ export async function renameWorkspace(name: string): Promise<ActionResult> {
 
 // Xoá tài khoản của chính mình (yêu cầu của CH Play/App Store).
 export async function deleteMyAccount(confirmText: string): Promise<ActionResult> {
-  const token = await getAuthToken();
   try {
-    return await apiRequest<ActionResult>("/api/accounts/delete-me", {
+    return await serverApiRequest<ActionResult>("/api/accounts/delete-me", {
       method: "POST",
       body: JSON.stringify({ confirmText }),
-      token,
     });
   } catch (err: any) {
     return { ok: false, error: err.message };
@@ -186,12 +159,10 @@ export async function updateMealSettings(input: {
   serveBreakfast: boolean;
   serveDinner: boolean;
 }): Promise<ActionResult> {
-  const token = await getAuthToken();
   try {
-    const res = await apiRequest<ActionResult>("/api/accounts/workspace/meals", {
+    const res = await serverApiRequest<ActionResult>("/api/accounts/workspace/meals", {
       method: "PATCH",
       body: JSON.stringify(input),
-      token,
     });
     revalidatePath("/viec-hom-nay");
     return res;

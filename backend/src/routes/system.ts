@@ -115,3 +115,51 @@ systemRouter.get("/conflicts", async (req: AuthenticatedRequest, res: Response) 
   }
 });
 
+// GET /api/system/room-types: Danh sách loại phòng hiển thị trên web
+systemRouter.get("/room-types", async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const workspaceId = req.user!.profile!.workspace_id;
+    const { data, error } = await (req.supabase!
+      .from("room_types") as any)
+      .select("*")
+      .eq("workspace_id", workspaceId)
+      .order("sort_order", { ascending: true });
+    if (error) return res.status(400).json({ ok: false, error: error.message });
+    return res.json({ ok: true, data: data ?? [] });
+  } catch (err: any) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+
+// PATCH /api/system/room-types/:id: Cập nhật thông tin/giá loại phòng (Admin)
+systemRouter.patch("/room-types/:id", requireRole("admin"), async (req: AuthenticatedRequest, res: Response) => {
+  try {
+    const workspaceId = req.user!.profile!.workspace_id;
+    const id = String(req.params.id);
+    const { ten, phu, img, alt, tien_ich, rows, luu_tru, video, sort_order, is_active } = req.body;
+
+    const updates: Record<string, any> = { updated_at: new Date().toISOString() };
+    if (ten !== undefined) updates.ten = String(ten).trim();
+    if (phu !== undefined) updates.phu = String(phu).trim();
+    if (img !== undefined) updates.img = String(img).trim();
+    if (alt !== undefined) updates.alt = String(alt).trim();
+    if (Array.isArray(tien_ich)) updates.tien_ich = tien_ich;
+    if (Array.isArray(rows)) updates.rows = rows;
+    if (luu_tru !== undefined) updates.luu_tru = String(luu_tru).trim();
+    if (Array.isArray(video)) updates.video = video;
+    if (sort_order !== undefined) updates.sort_order = Number(sort_order);
+    if (is_active !== undefined) updates.is_active = Boolean(is_active);
+
+    const { error } = await (req.supabase!
+      .from("room_types") as any)
+      .update(updates)
+      .eq("id", id)
+      .eq("workspace_id", workspaceId);
+
+    if (error) return res.status(400).json({ ok: false, error: error.message });
+    return res.json({ ok: true });
+  } catch (err: any) {
+    return res.status(500).json({ ok: false, error: err.message });
+  }
+});
+

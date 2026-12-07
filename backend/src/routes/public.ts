@@ -21,15 +21,32 @@ publicRouter.get("/availability", async (req: Request, res: Response) => {
 
     const admin = createAdminClient();
 
-    // Nếu không truyền check_in thì trả về danh sách toàn bộ phòng đang hoạt động và giá niêm yết
+    // Nếu không truyền check_in thì trả về danh sách toàn bộ phòng đang hoạt động, giá niêm yết và loại phòng
     if (!checkIn) {
-      const { data: units, error } = await admin
-        .from("units")
-        .select("id, name, base_price, is_active")
-        .eq("workspace_id", workspaceId)
-        .eq("is_active", true);
-      if (error) throw error;
-      return res.json({ success: true, units, timestamp: new Date().toISOString() });
+      const [allUnits, { data: roomTypes }] = await Promise.all([
+        listUnits(admin, workspaceId),
+        admin
+          .from("room_types")
+          .select("id, slug, ten, phu, img, alt, tien_ich, rows, luu_tru, video, sort_order")
+          .eq("workspace_id", workspaceId)
+          .eq("is_active", true)
+          .order("sort_order", { ascending: true }),
+      ]);
+      const units = allUnits
+        .filter((u) => u.is_active)
+        .map((u) => ({
+          id: u.id,
+          name: u.name,
+          base_price: u.base_price,
+          is_active: u.is_active,
+          room_type_id: u.room_type_id ?? null,
+        }));
+      return res.json({
+        success: true,
+        units,
+        roomTypes: roomTypes ?? [],
+        timestamp: new Date().toISOString(),
+      });
     }
 
     if (!DATE_RE.test(checkIn)) {
@@ -44,23 +61,43 @@ publicRouter.get("/availability", async (req: Request, res: Response) => {
       return res.status(400).json({ error: "check_out phải sau check_in." });
     }
 
-    const [units, occupied] = await Promise.all([
+    const [units, occupied, { data: roomTypes }] = await Promise.all([
       listUnits(admin, workspaceId),
       listOccupiedUnitIds(admin, checkIn, checkOut, undefined, workspaceId),
+      admin
+        .from("room_types")
+        .select("id, slug")
+        .eq("workspace_id", workspaceId)
+        .eq("is_active", true),
     ]);
 
+    const slugByTypeId = new Map<string, string>();
+    for (const rt of roomTypes ?? []) {
+      slugByTypeId.set(rt.id, rt.slug);
+    }
+
     const occupiedSet = new Set(occupied.map((o) => o.unitId));
-    const availableUnits = units
-      .filter((u) => u.is_active && !occupiedSet.has(u.id))
+    const activeUnits = units.filter((u) => u.is_active);
+    const availableUnits = activeUnits
+      .filter((u) => !occupiedSet.has(u.id))
       .map((u) => ({ id: u.id, name: u.name, base_price: u.base_price }));
+    const allUnitsStatus = activeUnits.map((u) => ({
+      id: u.id,
+      name: u.name,
+      base_price: u.base_price,
+      available: !occupiedSet.has(u.id),
+      room_type_id: u.room_type_id ?? null,
+      room_type_slug: u.room_type_id ? slugByTypeId.get(u.room_type_id) ?? null : null,
+    }));
 
     return res.json({
       success: true,
       checkIn,
       checkOut,
       availableUnits,
+      units: allUnitsStatus,
       occupiedUnitsCount: occupiedSet.size,
-      totalUnits: units.length,
+      totalUnits: activeUnits.length,
       timestamp: new Date().toISOString(),
     });
   } catch (error: any) {

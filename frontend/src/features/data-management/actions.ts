@@ -1,8 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
-import { apiRequest } from "@/lib/api-client";
+import { serverApiRequest } from "@/lib/server-api";
 import type { BookingImportRow } from "./services/csv-import";
 
 export interface ImportResult {
@@ -12,16 +11,13 @@ export interface ImportResult {
 }
 
 export async function importBookingsCsv(rows: BookingImportRow[]): Promise<ImportResult> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("sb-access-token")?.value;
-
   let inserted = 0;
   const errors: string[] = [];
 
   for (let i = 0; i < rows.length; i++) {
     const r = rows[i];
     try {
-      await apiRequest("/api/bookings", {
+      await serverApiRequest("/api/bookings", {
         method: "POST",
         body: JSON.stringify({
           guestName: r.guestName,
@@ -37,7 +33,6 @@ export async function importBookingsCsv(rows: BookingImportRow[]): Promise<Impor
           status: r.status,
           unitIds: r.unitIds,
         }),
-        token,
       });
       inserted++;
     } catch (err: any) {
@@ -52,13 +47,10 @@ export async function importBookingsCsv(rows: BookingImportRow[]): Promise<Impor
 export async function importBookingsBatch(
   rows: BookingImportRow[]
 ): Promise<{ ok: boolean; error?: string }[]> {
-  const cookieStore = await cookies();
-  const token = cookieStore.get("sb-access-token")?.value;
-
   const results: { ok: boolean; error?: string }[] = [];
   for (const r of rows) {
     try {
-      await apiRequest("/api/bookings", {
+      await serverApiRequest("/api/bookings", {
         method: "POST",
         body: JSON.stringify({
           guestName: r.guestName,
@@ -74,7 +66,6 @@ export async function importBookingsBatch(
           status: r.status,
           unitIds: r.unitIds,
         }),
-        token,
       });
       results.push({ ok: true });
     } catch (err: any) {

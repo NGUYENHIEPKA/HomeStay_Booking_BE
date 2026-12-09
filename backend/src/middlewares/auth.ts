@@ -28,7 +28,7 @@ export async function authMiddleware(req: AuthenticatedRequest, res: Response, n
 
 export function requireAuth(req: AuthenticatedRequest, res: Response, next: NextFunction) {
   if (!req.user || !req.user.profile) {
-    return res.status(401).json({ error: "Chưa đăng nhập." });
+    return res.status(401).json({ error: "Chưa đăng nhập.", code: "UNAUTHORIZED" });
   }
   next();
 }
@@ -39,11 +39,11 @@ export function requireAuth(req: AuthenticatedRequest, res: Response, next: Next
 export function requireRole(...allowedRoles: Role[]) {
   return (req: AuthenticatedRequest, res: Response, next: NextFunction) => {
     if (!req.user || !req.user.profile) {
-      return res.status(401).json({ error: "Chưa đăng nhập." });
+      return res.status(401).json({ error: "Chưa đăng nhập.", code: "UNAUTHORIZED" });
     }
     const userRole = req.user.profile.role;
     if (!allowedRoles.includes(userRole)) {
-      return res.status(403).json({ error: "FORBIDDEN: Bạn không có quyền truy cập chức năng này." });
+      return res.status(403).json({ error: "FORBIDDEN: Bạn không có quyền truy cập chức năng này.", code: "FORBIDDEN" });
     }
     next();
   };

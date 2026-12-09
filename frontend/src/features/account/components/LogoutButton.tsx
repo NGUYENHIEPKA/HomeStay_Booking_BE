@@ -6,9 +6,11 @@ export function LogoutButton() {
   const router = useRouter();
 
   async function handleLogout() {
-    localStorage.removeItem("auth_token");
-    localStorage.removeItem("user_profile");
-    await fetch("/api/logout", { method: "POST" });
+    try {
+      localStorage.removeItem("auth_token");
+      localStorage.removeItem("user_profile");
+    } catch {}
+    await fetch("/api/logout", { method: "POST" }).catch(() => {});
     router.push("/dang-nhap");
     router.refresh();
   }

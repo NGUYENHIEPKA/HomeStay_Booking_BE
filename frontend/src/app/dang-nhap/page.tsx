@@ -28,11 +28,11 @@ function DangNhapForm() {
 
     try {
       const res = await api.login({ email: email.trim(), password });
-      if (res.ok && res.session?.accessToken) {
-        localStorage.setItem("auth_token", res.session.accessToken);
-        localStorage.setItem("user_profile", JSON.stringify(res.session.user?.profile || {}));
-        // Đặt cookie access_token để server Next.js nếu cần SSR cũng đọc được
-        document.cookie = `sb-access-token=${res.session.accessToken}; path=/; max-age=86400; SameSite=Lax`;
+      if (res.ok) {
+        try {
+          localStorage.removeItem("auth_token");
+          localStorage.removeItem("user_profile");
+        } catch {}
 
         const next = searchParams.get("next") || "/";
         router.push(next);

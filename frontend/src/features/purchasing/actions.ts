@@ -1,8 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
-import { apiRequest } from "@/lib/api-client";
+import { serverApiRequest } from "@/lib/server-api";
 
 export interface PurchaseItemInput {
   name: string;
@@ -26,18 +25,11 @@ export interface ActionResult {
   error?: string;
 }
 
-async function getAuthToken(): Promise<string> {
-  const cookieStore = await cookies();
-  return cookieStore.get("sb-access-token")?.value || "";
-}
-
 export async function createPurchase(input: PurchaseFormInput): Promise<ActionResult> {
-  const token = await getAuthToken();
   try {
-    const res = await apiRequest<ActionResult>("/api/purchasing", {
+    const res = await serverApiRequest<ActionResult>("/api/purchasing", {
       method: "POST",
       body: JSON.stringify(input),
-      token,
     });
     revalidatePath("/mua-hang");
     return res;
@@ -55,12 +47,10 @@ export async function deletePurchase(id: string): Promise<ActionResult> {
 }
 
 export async function parsePurchaseItems(text: string): Promise<PurchaseItemInput[]> {
-  const token = await getAuthToken();
   try {
-    const res = await apiRequest<{ ok: boolean; items: PurchaseItemInput[] }>("/api/purchasing/parse", {
+    const res = await serverApiRequest<{ ok: boolean; items: PurchaseItemInput[] }>("/api/purchasing/parse", {
       method: "POST",
       body: JSON.stringify({ text }),
-      token,
     });
     return res.items || [];
   } catch {

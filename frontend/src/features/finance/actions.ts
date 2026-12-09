@@ -1,8 +1,7 @@
 "use server";
 
 import { revalidatePath } from "next/cache";
-import { cookies } from "next/headers";
-import { apiRequest } from "@/lib/api-client";
+import { serverApiRequest } from "@/lib/server-api";
 
 export interface TransactionInput {
   type: "income" | "expense";
@@ -18,15 +17,9 @@ export interface ActionResult {
   error?: string;
 }
 
-async function getAuthToken(): Promise<string> {
-  const cookieStore = await cookies();
-  return cookieStore.get("sb-access-token")?.value || "";
-}
-
 export async function createTransaction(input: TransactionInput): Promise<ActionResult> {
-  const token = await getAuthToken();
   try {
-    const res = await apiRequest<ActionResult>("/api/finance/transactions", {
+    const res = await serverApiRequest<ActionResult>("/api/finance/transactions", {
       method: "POST",
       body: JSON.stringify({
         type: input.type,
@@ -36,7 +29,6 @@ export async function createTransaction(input: TransactionInput): Promise<Action
         note: input.note,
         booking_id: input.bookingId || null,
       }),
-      token,
     });
     revalidatePath("/quan-ly/thu-chi");
     return res;
@@ -50,11 +42,9 @@ export async function updateTransaction(id: string, input: TransactionInput): Pr
 }
 
 export async function deleteTransaction(id: string): Promise<ActionResult> {
-  const token = await getAuthToken();
   try {
-    const res = await apiRequest<ActionResult>(`/api/finance/transactions/${id}`, {
+    const res = await serverApiRequest<ActionResult>(`/api/finance/transactions/${id}`, {
       method: "DELETE",
-      token,
     });
     revalidatePath("/quan-ly/thu-chi");
     return res;

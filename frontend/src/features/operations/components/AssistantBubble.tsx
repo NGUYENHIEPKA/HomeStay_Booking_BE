@@ -44,8 +44,7 @@ export function AssistantBubble() {
     let cancelled = false;
     async function load() {
       try {
-        const token = localStorage.getItem("auth_token") || undefined;
-        const data = await api.getAssistantGreeting(token);
+        const data = await api.getAssistantGreeting();
         if (cancelled || !data) return;
         setSummary(data);
         let dismissed = false;
@@ -115,8 +114,7 @@ export function AssistantBubble() {
       setInput("");
       setBusy(true);
       try {
-        const token = localStorage.getItem("auth_token") || undefined;
-        const data = await api.chatWithAssistant(next, token);
+        const data = await api.chatWithAssistant(next);
         setMessages([...next, { role: "assistant", content: data.reply ?? data.error ?? "Có lỗi, anh/chị thử lại giúp em." }]);
       } catch {
         setMessages([...next, { role: "assistant", content: "Mất kết nối, anh/chị thử lại giúp em." }]);

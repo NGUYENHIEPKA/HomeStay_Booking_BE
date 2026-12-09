@@ -43,6 +43,30 @@ export type Profile = {
   created_at: string;
 };
 
+export type RoomPriceRow = {
+  nhan: string;
+  thuong: number;
+  cuoiTuan: number;
+};
+
+export type RoomType = {
+  id: string;
+  workspace_id: string;
+  slug: string;
+  ten: string;
+  phu: string;
+  img: string;
+  alt: string;
+  tien_ich: string[];
+  rows: RoomPriceRow[];
+  luu_tru: string;
+  video: string[];
+  sort_order: number;
+  is_active: boolean;
+  created_at: string;
+  updated_at: string;
+};
+
 export type Unit = {
   workspace_id: string;
   id: string;
@@ -53,6 +77,7 @@ export type Unit = {
   cleaning_updated_at: string | null;
   base_price: number;
   ical_url: string | null;
+  room_type_id: string | null;
   created_at: string;
 };
 
@@ -209,6 +234,12 @@ export type Database = {
         Row: Unit;
         Insert: Partial<Unit>;
         Update: Partial<Unit>;
+        Relationships: [];
+      };
+      room_types: {
+        Row: RoomType;
+        Insert: Partial<RoomType>;
+        Update: Partial<RoomType>;
         Relationships: [];
       };
       guest_sources: {
